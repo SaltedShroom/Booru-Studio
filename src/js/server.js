@@ -1895,7 +1895,14 @@ const server = isWorkerMode ? null : http.createServer((req, res) => {
     }
 
     // Parse artists
-    let artists = post['tag_info']?.filter(item => item.type === 'artist')?.map(item => item.tag) ?? ['?'];
+    const rawTagInfo = post.tag_info;
+    const tagInfo = Array.isArray(rawTagInfo)
+      ? rawTagInfo
+      : rawTagInfo && typeof rawTagInfo === 'object'
+        ? Object.entries(rawTagInfo).map(([tag, info]) => ({ ...info, tag }))
+        : [];
+    let artists = tagInfo.filter(item => item.type === 'artist').map(item => item.tag);
+    if (artists.length === 0) artists = ['?'];
     if (artists.length > 0 && artists[0] === '?') {
       const artistRaw = resolveField(post, source.fields?.artistTag || 'artist');
       if (Array.isArray(artistRaw)) {
@@ -1962,7 +1969,7 @@ const server = isWorkerMode ? null : http.createServer((req, res) => {
       height: heightVal || 0,
       aspectRatio: widthVal && heightVal ? heightVal / widthVal : 1,
       createdAt: createdAt,
-      tag_info: post.tag_info || []
+      tag_info: tagInfo
     };
   }
 

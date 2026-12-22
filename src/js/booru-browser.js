@@ -7976,6 +7976,71 @@ function parseTagsAndBlacklist(searchTags) {
   };
 }
 
+async function logNewArtistPostsSinceLastCheckedOut() {
+  const sourceId = window.currentBooruSource || (document.getElementById('booru-source-select')?.value || null);
+  const searchInput = document.getElementById('search-filter-input');
+  const rawSearchTags = searchInput ? searchInput.value.trim() : '';
+  const { searchTagsArray } = parseTagsAndBlacklist(rawSearchTags);
+
+  if (!sourceId || typeof dbStore === 'undefined' || !dbStore) {
+    return;
+  }
+
+  if (!searchTagsArray || searchTagsArray.length !== 1) {
+    return;
+  }
+
+  const artistName = searchTagsArray[0].trim();
+  if (!artistName) {
+    return;
+  }
+
+  try {
+    const artistRecord = await dbStore.getDownloadedArtist(artistName);
+
+    if (!artistRecord || !artistRecord.artist) {
+      return;
+    }
+
+    const recordArtistName = String(artistRecord.artist || '').toLowerCase();
+    const selectedArtistName = artistName.toLowerCase();
+    if (recordArtistName !== selectedArtistName) {
+      return;
+    }
+
+    const recordSource = String(artistRecord.last_download_source || artistRecord.last_checked_out_source || '').toLowerCase();
+
+    const rawTimestamp = artistRecord.last_checked_out ?? artistRecord.last_download_date ?? artistRecord.last_checkout_date ?? null;
+    const timestamp = rawTimestamp == null || rawTimestamp === undefined || rawTimestamp === '' ? null : Number(rawTimestamp);
+    
+    const matchedPosts = (window.booruPosts || []).map(post => {
+      const createdAt = Number(post?.createdAt ?? post?.created_at ?? post?.dataCreatedAt ?? 0);
+      const isNewer = Number.isFinite(createdAt) && (timestamp === null || createdAt > timestamp);
+      post.isNewArtistPost = !!isNewer;
+      return {
+        post,
+        isNewer,
+        createdAt
+      };
+    }).filter(entry => entry.isNewer);
+
+    const candidatePosts = matchedPosts.map(({ post, createdAt }) => ({
+      id: post.id,
+      source: post.source,
+      createdAt: post.createdAt,
+      dataCreatedAt: post.createdAt ?? post.dataCreatedAt,
+      title: post.title || '',
+      createdAtValue: createdAt
+    }));
+
+    if (candidatePosts.length === 0) {
+      return;
+    }
+  } catch (error) {
+    console.warn(`[artist-checkout] Failed to inspect artist search for ${artistName}:`, error);
+  }
+}
+
 // Filter posts based on blacklist tags
 function filterBlacklistedPosts(posts, blacklistTags) {
   if (!blacklistTags || blacklistTags.length === 0) return posts;
@@ -8537,6 +8602,7 @@ async function loadScraperBooru(sourceId, append) {
       window.booruPosts = window.booruPosts.concat(normalizedPosts);
     } else {
       window.booruPosts = normalizedPosts;
+      await logNewArtistPostsSinceLastCheckedOut();
     }
 
     booruGallery.classList.remove('downloads-gallery');
@@ -8825,6 +8891,7 @@ async function loadGenericBooru(sourceId, append) {
       window.booruPosts = window.booruPosts.concat(normalizedPosts);
     } else {
       window.booruPosts = normalizedPosts;
+      await logNewArtistPostsSinceLastCheckedOut();
     }
     
     // Check if we've loaded all available posts
@@ -9110,7 +9177,14 @@ function normalizePosts(posts, sourceConfig) {
     const tagsField = sourceConfig.fields.tags;
     let tags = [];
 
-    let artists = post["tag_info"]?.filter(item => item.type === "artist")?.map(item => item.tag) ?? ['?'];
+    const rawTagInfo = post.tag_info;
+    const tagInfoEntries = Array.isArray(rawTagInfo)
+      ? rawTagInfo
+      : rawTagInfo && typeof rawTagInfo === 'object'
+        ? Object.entries(rawTagInfo).map(([tag, info]) => ({ ...info, tag }))
+        : [];
+    let artists = tagInfoEntries.filter(item => item.type === "artist").map(item => item.tag);
+    if (artists.length === 0) artists = ['?'];
     if (artists.length > 0 && artists[0] === '?') {
       const artistRaw = resolveField(post, sourceConfig.fields.artistTag);
       if (Array.isArray(artistRaw)) {
@@ -9218,7 +9292,7 @@ function normalizePosts(posts, sourceConfig) {
     };
 
     // Build tag_info from metaTagFields with keyPath or use existing tag_info
-    let tagInfo = post.tag_info || [];
+    let tagInfo = tagInfoEntries;
     
     if (sourceConfig.fields.metaTagFields && sourceConfig.fields.metaTagFields.length > 0) {
       // Check if any metaTagFields have keyPath specified
@@ -9612,7 +9686,7 @@ function renderBooruGallery(posts, append = true, addSeparators = true) {
         //console.log(isDownloadsGallery, post.artist, lastArtist, addSeparators);
       }
 
-      const imageElement = createBooruImageElement({ ...post, dataIndex: startIndex + i + 1 });
+      const imageElement = createBooruImageElement({ ...post, dataIndex: startIndex + i + 1 }, null, null, Boolean(post.isNewArtistPost));
       booruGallery.appendChild(imageElement);
       lastArtist = post.artist;
       let visibilityDelay = 1000 * ((1 - Math.exp(-0.05 * i)) * 3);
@@ -10365,7 +10439,7 @@ function queueCorruptedDownloadsPrompt(post) {
   }, 150);
 }
 
-function createBooruImageElement(post, maxHeight = null, imageWidth = null) {
+function createBooruImageElement(post, maxHeight = null, imageWidth = null, isNewArtistPost = false) {
 
   const loader = document.createElement('span');
   loader.className = 'item-image-loader';
@@ -10382,6 +10456,14 @@ function createBooruImageElement(post, maxHeight = null, imageWidth = null) {
   container.dataset.postSource = post.source;
   container.dataset.url = post.url;
   container.dataset.aspectRatio = post.aspectRatio || 1;
+
+  if (isNewArtistPost) {
+    const newTag = document.createElement('span');
+    newTag.className = 'booru-item-new-tag';
+    newTag.textContent = 'NEW';
+    container.appendChild(newTag);
+  }
+
   container.appendChild(loader);
 
   const dataIndex = post.dataIndex;

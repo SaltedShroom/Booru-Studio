@@ -1000,6 +1000,22 @@ function handleCloseActiveTabShortcut(e) {
   }
 }
 
+function scrollBooruTabItemIntoView(tabId, behavior = 'smooth') {
+  const tabsContainer = document.getElementById('booru-tabs-container');
+  const tabButton = tabsContainer && tabsContainer.querySelector(`.booru-tab-item[data-tab-id="${tabId}"]`);
+  if (!tabsContainer || !tabButton) return;
+
+  setTimeout(() => {
+    const containerRect = tabsContainer.getBoundingClientRect();
+    const tabRect = tabButton.getBoundingClientRect();
+
+    if (tabRect.left < containerRect.left || tabRect.right > containerRect.right - 60) {
+      const scrollLeft = tabButton.offsetLeft + tabRect.width - containerRect.width + 190;
+      tabsContainer.scrollTo({ left: scrollLeft, behavior });
+    }
+  }, 50);
+}
+
 // Switch to a specific tab
 function switchToTab(tabId) {
 
@@ -1015,20 +1031,7 @@ function switchToTab(tabId) {
   const artistSeperators = galleryWrapper.querySelectorAll('.artist-separator');
   artistSeperators.forEach(separator => separator.remove());
 
-  const tabsContainer = document.getElementById('booru-tabs-container');
-  const tabButton = tabsContainer && tabsContainer.querySelector(`.booru-tab-item[data-tab-id="${tabId}"]`);
-  // Scroll the selected tab into view, aligning its left edge with the container
-  setTimeout(() => {
-    if (tabsContainer && tabButton) {
-      const containerRect = tabsContainer.getBoundingClientRect();
-      const tabRect = tabButton.getBoundingClientRect();
-      // If the tab is not fully visible, scroll so its left edge is at the left of the container
-      if (tabRect.left < containerRect.left || tabRect.right > containerRect.right - 60) {
-        const scrollLeft = tabButton.offsetLeft + tabRect.width - containerRect.width + 190;
-        tabsContainer.scrollTo({ left: scrollLeft, behavior: 'smooth' });
-      }
-    }
-  }, 50);
+  scrollBooruTabItemIntoView(tabId, 'smooth');
   // Abort any ongoing Booru loading
   if (window.currentAbortController) {
     window.currentAbortController.abort();
@@ -1120,6 +1123,8 @@ function switchToTab(tabId) {
     }
   }
 
+  const tabsContainer = document.getElementById('booru-tabs-container');
+  const tabButton = tabsContainer && tabsContainer.querySelector(`.booru-tab-item[data-tab-id="${tabId}"]`);
   if (tabButton) {
     const tags = tabButton.querySelector('span')?.title;
     if (tags) {
@@ -1513,10 +1518,6 @@ async function loadBooruTabsFromSession() {
         // Recreate tab buttons
         document.getElementById('booru-tabs-container').innerHTML = '';
         booruTabs.forEach(tab => createTabButton(tab));
-        const tabsContainer = document.getElementById('booru-tabs-container');
-        if (tabsContainer) {
-          tabsContainer.scrollTo({ left: tabsContainer.scrollWidth, behavior: 'smooth' });
-        }
         
         // Load downloads search text
         window.downloadsSearchText = data.downloadsSearchText || '';
@@ -1556,6 +1557,7 @@ async function loadBooruTabsFromSession() {
             document.querySelectorAll('.booru-tab-item').forEach(btn => {
               btn.classList.toggle('active', btn.dataset.tabId === activeId);
             });
+            scrollBooruTabItemIntoView(activeId, 'auto');
           }
         }
         

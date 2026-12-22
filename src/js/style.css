@@ -3497,6 +3497,24 @@ body, html {
   filter: opacity(1);
 }
 
+.booru-item-new-tag {
+  position: absolute;
+  top: calc(var(--booru-image-size) / 220 * 8);
+  left: calc(var(--booru-image-size) / 220 * 8);
+  z-index: 12;
+  background: #22c55e;
+  border: calc(var(--booru-image-size) / 220 * 2)  solid #1a9447;
+  color: white;
+  font-size: calc(var(--booru-image-size) / 220 * 10);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: calc(var(--booru-image-size) / 220 * 3) calc(var(--booru-image-size) / 220 * 5);
+  border-radius: 0px;
+  box-shadow: 0 0px 5px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
 .booru-image-item::after {
   content: '';
   position: absolute;
@@ -4963,10 +4981,13 @@ textarea.settings-input {
 }
 
 .shorts-image-container .booru-download-btn {
-  font-size: 22px;
+  font-size: 28px;
   padding: 12px;
-  width: 30px;
-  height: 30px;
+  width: 50px;
+  height: 50px;
+  justify-self: center;
+  align-self: center;
+  position: absolute;
 }
 
 .shorts-image-container img {
