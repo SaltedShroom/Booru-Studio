@@ -38,7 +38,12 @@ function getSourceAuthCredentials(source) {
 function buildArtistTagLookupUrl(source, tags = 'solo 1girl') {
   if (!source?.artist?.tagApiUrl) return '';
 
-  let template = source.artist.tagApiUrl.replace('{tags}', encodeURIComponent(tags));
+  const tagSeparator = source.artist.tagSeparator || ' ';
+  const tagList = Array.isArray(tags)
+    ? tags
+    : String(tags).trim().split(/\s+/).filter(Boolean);
+  const encodedTags = encodeURIComponent(tagList.join(tagSeparator)).replace(/%2C/gi, ',');
+  let template = source.artist.tagApiUrl.replace('{tags}', encodedTags);
   if (!/^https?:\/\//i.test(template)) {
     template = resolveSourceUrl(source, template);
   }
@@ -254,17 +259,17 @@ class BooruSourcesManager {
           wrapper: "posts"
         },
         fields: {
-          imageUrl: "file.url",
-          previewUrl: "preview.url",
-          sampleUrl: "sample.url",
+          imageUrl: "files.original.url",
+          previewUrl: "files.preview.jpg",
+          sampleUrl: "files.sample.url",
           tags: "tags",
           artistTag: "tags.artist",
           metaTagFields: [],
           createdAt: "created_at",
           dateType: "dateString",
           tagsFilter: "",
-          width: "file.width",
-          height: "file.height",
+          width: "files.original.width",
+          height: "files.original.height",
           partialUrls: false,
           useUrlTemplates: false
         },
@@ -275,10 +280,10 @@ class BooruSourcesManager {
           required: false
         },
         artist: {
-          tagApiUrl: "",
-          tagTypeKeyPath: "type",
+          tagApiUrl: "/tags.json?search[name]={tags}",
+          tagTypeKeyPath: "category",
           artistTypeValue: "1",
-          tagSeparator: " ",
+          tagSeparator: ",",
           postUrlPattern: ""
         },
         metaTagFields: [

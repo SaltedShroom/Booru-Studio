@@ -3776,7 +3776,7 @@ const server = isWorkerMode ? null : http.createServer((req, res) => {
         }
 
         const tagSeparator = sourceConfig.artist.tagSeparator || ' ';
-        const encodedTags = encodeURIComponent(tagList.join(tagSeparator));
+        const encodedTags = encodeURIComponent(tagList.join(tagSeparator)).replace(/%2C/gi, ',');
         let apiUrl = sourceConfig.artist.tagApiUrl;
         if (apiUrl.includes('{tags}')) {
           apiUrl = apiUrl.replace('{tags}', encodedTags);
