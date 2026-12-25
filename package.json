@@ -1,6 +1,6 @@
 {
   "name": "Booru-Studio",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Booru Studio",
   "author": "SaltedShroom",
   "main": "src/js/electron-main.js",
